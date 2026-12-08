@@ -2,108 +2,98 @@
 
 ## Goal
 
-- Docker image that offers a host's spare CPU/GPU to remote agents.
+- A disposable Docker image that offers a host's spare CPU/GPU to remote agents.
 - Agents connect over SSH with public keys only.
-- Agents can build and run Docker containers inside the box.
+- The stacks are preinstalled. The agent installs anything else as a normal user (no root).
 - Nothing inside the box can reach the host's processes, filesystem or LAN.
-- Portable: runs on any Linux host where the required runtime is installed first.
+- Portable: runs on any Linux host with Docker and the NVIDIA Container Toolkit.
+- Out of scope: Docker or containers inside the box.
 
 ## Threat model
 
-- Agents are treated as fully untrusted, including root inside the box.
+- Agents are treated as untrusted.
 - What must stay safe: host processes, host disks, host LAN services.
-- Accepted risks:
-  - Shared kernel (with Sysbox) → kernel bugs are an escape path.
-  - The GPU kernel driver is a large attack surface.
-- If that's not acceptable → use the microVM variant (see Alternatives).
+- The box process tree never has root: the container runs entirely as the unprivileged user `agent`.
+- Accepted risks: the shared kernel and the NVIDIA kernel driver. These are reduced with the hardening below and, optionally, gVisor.
 
-## Architecture decision
+## Runtime
 
-- **Runtime: Sysbox (`sysbox-runc`)** installed on the target host.
-  - Unprivileged container with Linux user namespaces always on: root in the box is an unprivileged UID on the host.
-  - Docker-in-Docker works natively, no `--privileged` and no host docker socket.
-  - Inner `dockerd` runs as a normal service inside the box.
-  - Deployment: install the Sysbox package, then `docker run --runtime=sysbox-runc ...`.
-- **Never** use `--privileged`, a mounted `/var/run/docker.sock`, `--pid=host`, `--network=host` or bind mounts of host data dirs.
+- **Default:** `runc` + NVIDIA Container Toolkit (`--gpus`), hardened:
+  - `--user agent` (fixed UID, for example 1000). No setuid binaries in the image.
+  - `--cap-drop ALL`, `--security-opt no-new-privileges`.
+  - Docker's default seccomp and AppArmor profiles stay on.
+  - `--read-only` root filesystem. Writable places: home volume, `/tmp` (tmpfs).
+  - `--pids-limit`, `--memory`, `--cpus`, `--gpus device=<id>`.
+  - Recommended on the host: `userns-remap` in `daemon.json`, so the container's UIDs map to unprivileged host UIDs.
+- **Optional, stronger:** gVisor (`--runtime=runsc` with `--nvproxy`).
+  - Same image, only the run flags change.
+  - Supported now that Docker-in-Docker is dropped.
+  - Requires a host driver version from gVisor's supported list.
 
-## GPU (highest risk — validate first)
+## SSH
 
-- Sysbox doesn't officially support GPUs.
-- Approach to try:
-  - Pass the device nodes (`/dev/nvidia*`, `/dev/nvidia-uvm*`) with `--device`.
-  - Install the NVIDIA userspace driver inside the box at start-up, matching the host driver version (read from `/proc/driver/nvidia/version`).
-  - Install `nvidia-container-toolkit` inside the box so nested containers get `--gpus`.
-- Choose the GPU on each host with an env var (`GPU_DEVICES=0` or a UUID).
-- If this doesn't work → fall back to gVisor (`runsc --nvproxy`). gVisor isolates more strongly, but its I/O is slower and it only supports certain driver versions.
-
-## Image contents
-
-- Base: `ubuntu:24.04`.
-- Packages: `openssh-server`, `docker-ce` (+ buildx and compose plugins), `nvidia-container-toolkit`, basic build tools, Python.
-- One shared non-root user `agent` in the `docker` group. No password, no sudo.
-  - Being in the `docker` group is effectively root inside the box. Accepted: it's still an unprivileged UID on the host, thanks to the Sysbox user namespace.
-- Process supervision: systemd (Sysbox supports it) or a small entrypoint that starts `sshd` and `dockerd`. Prefer the entrypoint, since it's simpler.
-
-## SSH hardening (`sshd_config`)
-
-- `PasswordAuthentication no`, `KbdInteractiveAuthentication no`, `PermitRootLogin no`.
-- Keys folder mounted read-only at `/etc/compute_box/keys/`. Every `*.pub` file in it grants login as `agent`.
-  - `AuthorizedKeysFile none` + `AuthorizedKeysCommand`: a root-owned script that prints the contents of `keys/*.pub`.
-  - Keys added or removed on the host take effect without a restart.
-- `AllowUsers agent`. No agent forwarding or X11.
-- `AllowTcpForwarding yes` (local and remote tunnels), `GatewayPorts no`.
-  - Remote-forwarded ports bind only inside the box. The host firewall still blocks the LAN.
-- Host keys stored in a persistent volume, so the fingerprint stays the same across restarts.
+- `sshd` runs as `agent` (non-root sshd), so the only possible login is as `agent`.
+  - Listens on a port above 1024 (for example 2222). No privilege separation is needed.
+- Public key only: `PasswordAuthentication no`, `KbdInteractiveAuthentication no`.
+- Keys folder mounted read-only at `/etc/compute_box/keys/`. Every `*.pub` file grants login.
+  - Read through an `AuthorizedKeysCommand` script that is part of the image (read-only).
+  - The agent can't add keys of its own.
+- `AllowTcpForwarding yes` (tunnels), `GatewayPorts no`. No agent forwarding or X11.
+- Host keys are generated on first start into the state volume, so the fingerprint stays the same until the box is reset.
 - Start-up fails clearly if the keys folder is missing or empty.
 
-## Storage
+## Preinstalled stacks
 
-- Named Docker volumes only:
-  - `compute_box_home` → `/home/agent`
-  - `compute_box_docker` → `/var/lib/docker` (inner images and containers)
-  - `compute_box_hostkeys` → `/etc/ssh/hostkeys`
-- Keys folder: bind-mounted read-only. This is the only host path the box can see.
-- Optional disk quota: put the volumes on a dedicated filesystem or a loopback image of fixed size.
+- Base: `nvidia/cuda:13.5.0-cudnn-devel-ubuntu26.04`. This is Ubuntu 26.04 LTS plus the CUDA toolkit (`nvcc`) and cuDNN.
+  - Host driver 580 or newer is enough: CUDA 13.x minor-version compatibility.
+- **C/C++:** build-essential (gcc/g++/make), clang, cmake, ninja, gdb, pkg-config.
+- **Python:** the system `python3` + `uv` (the agent manages Python versions and environments in home).
+- **Node:** the current Node LTS + `npm`. Global npm prefix set to `~/.npm-global`.
+- **Rust:** stable toolchain in `/opt/rust` (read-only). `CARGO_HOME=~/.cargo` for the agent's crates and binaries.
+- **Tools:** git, curl, wget, tmux, htop, nvtop, rsync, jq, unzip.
+- **User-level installs (no root):** `uv`/`pip`, `npm -g` (prefix in home), `cargo install`.
+  - If an agent needs a different Rust toolchain, it installs its own rustup in home.
 
-## Resource limits (set at `docker run`)
+## Storage and disposability
 
-- `--cpus`, `--memory`, `--pids-limit`, chosen GPU(s).
-- Exposed through env vars or a compose file.
+- Image filesystem: read-only.
+- One named volume `compute_box_home` → `/home/agent`. Holds user installs, work data and the SSH host keys.
+- Reset the box: `docker compose down -v`, which removes the volume and gives a fresh box. No scheduled wipes.
+- The only host path the box sees is the read-only keys folder.
 
 ## Network
 
-- Publish only the SSH port (for example `2222:22`).
+- Publish only the SSH port.
 - Egress: internet allowed. Host and private subnets blocked (10/8, 172.16/12, 192.168/16, 169.254/16, the host's own IPs).
-- Enforce on the **host** (`DOCKER-USER` iptables chain, via a provided script). Rules set inside the box can't be trusted, since box-root can change them.
-- Dedicated Docker bridge network `compute_box_net`.
+- Enforced on the host (`DOCKER-USER` iptables chain, via a provided script), on a dedicated bridge `compute_box_net`.
 
 ## Deliverables
 
 - `Dockerfile`
-- `entrypoint.sh` (checks keys, sets up the GPU driver, starts `dockerd` and `sshd`)
-- `sshd_config`
-- `compose.yaml` (runtime `sysbox-runc`, volumes, limits, network)
-- `host/install-sysbox.sh`, `host/egress-firewall.sh`
-- `README.md`: host setup, running, adding keys, security notes
-- `tests/smoke.sh`: SSH login, `docker run hello-world` inside the box, `nvidia-smi` inside the box and inside a nested container, isolation checks (no host PIDs, no host mounts, LAN blocked)
+- `entrypoint.sh` (checks keys, generates host keys, `exec sshd -D`)
+- `sshd_config`, `authorized-keys.sh`
+- `compose.yaml`: hardened runc profile, plus a gVisor variant
+- `host/egress-firewall.sh`
+- `README.md`: host setup, running, keys, reset, security notes
+- `tests/smoke.sh`:
+  - SSH login; password login rejected
+  - `nvidia-smi` and a small CUDA/PyTorch check
+  - user-level installs work
+  - isolation checks: no root, no host mounts, LAN blocked, `sudo`/setuid not available
 
 ## Milestones
 
-1. Spike: Sysbox + GPU + nested `--gpus` on one host. Go or no-go for Sysbox.
-2. Image, entrypoint, SSH hardening.
-3. Compose file, volumes, limits.
-4. Host firewall script.
-5. Smoke and isolation tests, README.
-
-## Alternatives (not chosen)
-
-- **MicroVM (Kata or QEMU) with VFIO GPU passthrough**: a real VM boundary and the strongest option, but the host gives up the whole GPU and setup is heavier.
-- **gVisor**: fallback if the GPU spike fails on Sysbox.
-- **Rootless runc only**: simplest, but nested Docker is very limited.
+1. Image + non-root sshd + key handling, CPU only.
+2. GPU via `--gpus`, CUDA base, stacks (C, Python, Node, Rust).
+3. Hardened `compose.yaml` + firewall script.
+4. gVisor variant + smoke and isolation tests, README.
 
 ## Decisions
 
-- No sudo for `agent`; root only inside nested containers.
+- No Docker-in-Docker.
+- No sudo; the box runs fully as non-root `agent`.
 - SSH TCP tunnels allowed.
-- One shared `agent` user; all keys in the mounted folder map to it.
-- No scheduled wipes; state persists in volumes until removed manually.
+- One shared `agent` user.
+- No scheduled wipes; reset by removing the volume.
+- Ubuntu 26.04 LTS + CUDA 13.5, host driver ≥ 580.
+- Stacks: C, Python (uv), Node (npm), Rust, git.
