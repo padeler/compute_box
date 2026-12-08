@@ -1,0 +1,24 @@
+# Hardened runc profile. Usage: KEYS_DIR=/path/to/pubkeys docker compose up -d
+services:
+  compute_box:
+    build: .
+    image: compute_box:latest
+    user: agent
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=4g,mode=1777
+    pids_limit: ${PIDS_LIMIT:-4096}
+    cpus: ${CPUS:-4}
+    mem_limit: ${MEMORY:-16g}
+    ports:
+      - "${SSH_PORT:-2222}:2222"
+    volumes:
+      - ${KEYS_DIR:?set KEYS_DIR to the folder holding *.pub keys}:/etc/compute_box/keys:ro
+      - home:/home/agent
+    restart: unless-stopped
+
+volumes:
+  home:

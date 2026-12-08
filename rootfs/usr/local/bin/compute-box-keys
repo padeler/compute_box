@@ -1,0 +1,10 @@
+#!/bin/sh
+# Prints the authorized public keys for sshd's AuthorizedKeysCommand.
+# Every *.pub file in the read-only keys folder grants login as "agent".
+set -eu
+KEYS_DIR=/etc/compute_box/keys
+for f in "$KEYS_DIR"/*.pub; do
+    [ -f "$f" ] || continue
+    cat "$f"
+    echo
+done
