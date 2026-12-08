@@ -18,7 +18,7 @@
 
 ## Runtime
 
-- **Default:** `runc` + NVIDIA Container Toolkit (`--gpus`), hardened:
+- **Default:** `runc` + NVIDIA Container Toolkit, hardened:
   - `--user agent` (fixed UID, for example 1000). No setuid binaries in the image.
   - `--cap-drop ALL`, `--security-opt no-new-privileges`.
   - Docker's default seccomp and AppArmor profiles stay on.
@@ -74,9 +74,9 @@
 ## Deliverables
 
 - `Dockerfile`
-- `entrypoint.sh` (checks keys, generates host keys, `exec sshd -D`)
-- `sshd_config`, `authorized-keys.sh`
-- `compose.yaml`: hardened runc profile, plus a gVisor variant
+- `rootfs/usr/local/bin/compute-box-entrypoint` (checks keys, generates host keys, `exec sshd -D`)
+- `rootfs/etc/ssh/sshd_config`, `rootfs/usr/local/bin/compute-box-keys`
+- `compose.yaml` (hardened runc profile), `compose.gpu.yaml` (GPU override), plus a gVisor variant (pending)
 - `host/egress-firewall.sh`
 - `README.md`: host setup, running, keys, reset, security notes
 - `tests/smoke.sh`:
@@ -87,8 +87,8 @@
 
 ## Milestones
 
-1. Image + non-root sshd + key handling, CPU only.
-2. GPU via `--gpus`, CUDA base, stacks (C, Python, Node, Rust).
+1. ✅ Image + non-root sshd + key handling, CPU only.
+2. ✅ GPU via `compose.gpu.yaml`, CUDA base, stacks (C, Python, Node, Rust).
 3. Hardened `compose.yaml` + firewall script.
 4. gVisor variant + smoke and isolation tests, README.
 

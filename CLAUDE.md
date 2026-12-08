@@ -1,0 +1,38 @@
+# compute_box
+
+## Purpose
+
+- A disposable, hardened Docker image that offers a host's spare CPU/GPU to remote agents over SSH (public key only).
+- The box must never reach the host's processes, disks or LAN. Threat model and decisions: `PLAN.md`.
+
+## Stack
+
+- Base `nvidia/cuda:13.5.0-cudnn-devel-ubuntu26.04` (host driver ≥ 580).
+- Preinstalled: C/C++ (gcc, clang, cmake), Python + uv, Node LTS + npm, Rust stable, git.
+- Plain Docker + `runc`. NVIDIA Container Toolkit for GPUs. No Docker-in-Docker.
+
+## Layout
+
+- `Dockerfile`: image. Pinned versions are ARGs at the top. It writes the session env into `sshd_config` (`SetEnv`).
+- `rootfs/`: files copied into the image.
+  - `etc/ssh/sshd_config`: non-root sshd on port 2222.
+  - `usr/local/bin/compute-box-entrypoint`: startup checks, host key, runs sshd.
+  - `usr/local/bin/compute-box-keys`: `AuthorizedKeysCommand`, reads `/etc/compute_box/keys/*.pub`.
+- `compose.yaml`: hardened run profile (CPU). `compose.gpu.yaml`: GPU override (`GPU_DEVICES`).
+- `tests/smoke.sh`: end-to-end access, hardening, stacks and GPU tests.
+
+## Invariants (don't break)
+
+- The container runs only as `agent`: no root, no sudo, no setuid, `cap_drop: ALL`, `no-new-privileges`, read-only rootfs.
+- The only host path mounted is the read-only keys folder.
+- GPUs are opt-in (`NVIDIA_VISIBLE_DEVICES=void` in the image).
+
+## Testing
+
+- `tests/smoke.sh` (CPU), `GPU_DEVICES=0 tests/smoke.sh` (GPU). Both must pass before merging.
+
+## More info
+
+- `PLAN.md`: goals, threat model, milestones, decisions.
+- `README.md`: host setup and usage.
+- `git log`: history of each milestone.
