@@ -1,0 +1,9 @@
+# GPU override. Usage:
+#   KEYS_DIR=... GPU_DEVICES=0 docker compose -f compose.yaml -f compose.gpu.yaml up -d
+# GPU_DEVICES: "all", or comma-separated indexes/UUIDs (see `nvidia-smi -L`), e.g. 0,1.
+# Requires the "nvidia" runtime registered in Docker (`nvidia-ctk runtime configure --runtime=docker`).
+services:
+  compute_box:
+    runtime: nvidia
+    environment:
+      NVIDIA_VISIBLE_DEVICES: ${GPU_DEVICES:?set GPU_DEVICES, e.g. 0, 0,1, all or GPU-<uuid>}

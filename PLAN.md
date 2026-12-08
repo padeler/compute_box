@@ -22,8 +22,12 @@
   - `--user agent` (fixed UID, for example 1000). No setuid binaries in the image.
   - `--cap-drop ALL`, `--security-opt no-new-privileges`.
   - Docker's default seccomp and AppArmor profiles stay on.
-  - `--read-only` root filesystem. Writable places: home volume, `/tmp` (tmpfs).
-  - `--pids-limit`, `--memory`, `--cpus`, `--gpus device=<id>`.
+  - `--read-only` root filesystem. Writable places: home volume, `/tmp` (tmpfs, exec allowed so builds work).
+  - `--pids-limit`, `--memory`, `--cpus`.
+  - GPUs are opt-in: the image sets `NVIDIA_VISIBLE_DEVICES=void`.
+    - `compose.gpu.yaml` selects devices with `GPU_DEVICES` (index, list, UUID or `all`).
+    - It uses `runtime: nvidia`, so the host must register that runtime (`nvidia-ctk runtime configure --runtime=docker`).
+    - Reason: compose `device_ids` can't take a list from one env var.
   - Recommended on the host: `userns-remap` in `daemon.json`, so the container's UIDs map to unprivileged host UIDs.
 - **Optional, stronger:** gVisor (`--runtime=runsc` with `--nvproxy`).
   - Same image, only the run flags change.

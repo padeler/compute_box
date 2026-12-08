@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# Smoke + isolation tests for compute_box (milestone 1: SSH, non-root, hardening).
-# Usage: tests/smoke.sh   (builds the image, starts a throwaway box, tears it down)
+# Smoke + isolation tests for compute_box: SSH, hardening, stacks, optional GPU.
+# Usage: tests/smoke.sh                 (CPU only)
+#        GPU_DEVICES=0 tests/smoke.sh   (also tests the GPU via compose.gpu.yaml)
+# Builds the image, starts a throwaway box, tears it down.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -8,9 +10,11 @@ WORK="$(mktemp -d)"
 PROJECT="compute_box_test_$$"
 PORT="${SSH_PORT:-22222}"
 FAILED=0
+COMPOSE=(docker compose --progress quiet -p "$PROJECT" -f "$ROOT/compose.yaml")
+[ -z "${GPU_DEVICES:-}" ] || COMPOSE+=(-f "$ROOT/compose.gpu.yaml")
 
 cleanup() {
-    docker compose -p "$PROJECT" -f "$ROOT/compose.yaml" down -v >/dev/null 2>&1 || true
+    "${COMPOSE[@]}" down -v >/dev/null 2>&1 || true
     rm -rf "$WORK"
 }
 trap cleanup EXIT
@@ -24,8 +28,7 @@ cp "$WORK/id_test.pub" "$WORK/keys/test.pub"
 ssh-keygen -q -t ed25519 -N '' -f "$WORK/id_other"   # not authorized
 
 export KEYS_DIR="$WORK/keys" SSH_PORT="$PORT"
-docker compose -p "$PROJECT" -f "$ROOT/compose.yaml" up -d --build --wait --wait-timeout 60 >/dev/null 2>&1 \
-    || docker compose -p "$PROJECT" -f "$ROOT/compose.yaml" up -d >/dev/null
+"${COMPOSE[@]}" up -d --build --quiet-pull >/dev/null
 
 SSH_OPTS=(-p "$PORT" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=5)
 box() { ssh "${SSH_OPTS[@]}" -o BatchMode=yes -i "$WORK/id_test" agent@127.0.0.1 "$@"; }
@@ -64,5 +67,28 @@ sleep 0.5
 timeout 3 bash -c "exec 3<>/dev/tcp/127.0.0.1/$LPORT; head -c 7 <&3" | grep -q '^SSH-2.0' \
     && pass "local TCP forwarding" || fail "local TCP forwarding"
 pkill -f -- "-L $LPORT:127.0.0.1:2222" || true
+
+# --- stacks (as seen by an SSH session) ---
+for tool in gcc g++ clang cmake make git python3 uv node npm rustc cargo nvcc; do
+    box "command -v $tool" >/dev/null && pass "tool: $tool" || fail "tool: $tool"
+done
+box 'set -e; cd /tmp; printf "#include <stdio.h>\nint main(){puts(\"ok\");}" > t.c; gcc -o t t.c; ./t' | grep -qx ok \
+    && pass "C compile+run" || fail "C compile+run"
+box 'set -e; cd ~; uv venv -q /tmp/venv; uv pip install -q -p /tmp/venv six; /tmp/venv/bin/python -c "import six"' \
+    && pass "uv venv + package install" || fail "uv venv + package install"
+box 'set -e; npm install -g --silent is-number >/dev/null; test -d ~/.npm-global/lib/node_modules/is-number' \
+    && pass "npm -g installs to home" || fail "npm -g installs to home"
+box 'set -e; cd /tmp; rm -rf hello; cargo new -q hello; cd hello; cargo run -q' | grep -qx 'Hello, world!' \
+    && pass "cargo build+run" || fail "cargo build+run"
+
+# --- GPU ---
+if [ -n "${GPU_DEVICES:-}" ]; then
+    box 'nvidia-smi -L' | grep -q '^GPU 0:' && pass "nvidia-smi sees GPU" || fail "nvidia-smi sees GPU"
+    box 'set -e; cd /tmp
+        printf "__global__ void k(int*x){x[threadIdx.x]=threadIdx.x*2;}\nint main(){int*d,h[4];cudaMalloc(&d,16);k<<<1,4>>>(d);cudaMemcpy(h,d,16,cudaMemcpyDeviceToHost);return !(h[3]==6);}\n" > v.cu
+        nvcc -o v v.cu; ./v' && pass "CUDA kernel compile+run" || fail "CUDA kernel compile+run"
+else
+    box 'command -v nvidia-smi' >/dev/null && fail "no GPU without opt-in" || pass "no GPU without opt-in"
+fi
 
 exit "$FAILED"
