@@ -14,7 +14,7 @@
 
 ## Layout
 
-- `Dockerfile`: image. Pinned versions are ARGs at the top. It writes the session env into `sshd_config` (`SetEnv`).
+- `Dockerfile`: image. Node, uv and Rust versions are pinned ARGs; Ollama is always the latest. It writes the session env into `sshd_config` (`SetEnv`).
 - `rootfs/`: files copied into the image.
   - `etc/ssh/sshd_config`: non-root sshd on port 2222.
   - `usr/local/bin/compute-box-entrypoint`: startup checks, host key, runs sshd + ollama (exits if either dies).

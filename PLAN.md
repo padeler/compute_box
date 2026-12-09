@@ -61,7 +61,7 @@
 ## Storage and disposability
 
 - Image filesystem: read-only.
-- One named volume `compute_box_home` → `/home/agent`. Holds user installs, work data and the SSH host keys.
+- One named volume `<project>_home` → `/home/agent`. Holds user installs, work data, Ollama models and the SSH host keys.
 - Reset the box: `docker compose down -v`, which removes the volume and gives a fresh box. No scheduled wipes.
 - The only host path the box sees is the read-only keys folder.
 
@@ -81,14 +81,15 @@
 ## Deliverables
 
 - `Dockerfile`
-- `rootfs/usr/local/bin/compute-box-entrypoint` (checks keys, generates host keys, `exec sshd -D`)
+- `rootfs/usr/local/bin/compute-box-entrypoint` (checks keys, generates host keys, supervises sshd + `ollama serve`)
 - `rootfs/etc/ssh/sshd_config`, `rootfs/usr/local/bin/compute-box-keys`
 - `compose.yaml` (hardened runc profile), `compose.gpu.yaml` (GPU override), plus a gVisor variant (pending)
-- `host/egress-firewall.sh`
+- `host/egress-firewall.sh`, `host/compute-box-firewall.service`
 - `README.md`: host setup, running, keys, reset, security notes
 - `tests/smoke.sh`:
   - SSH login; password login rejected
-  - `nvidia-smi` and a small CUDA/PyTorch check
+  - `nvidia-smi` and a small CUDA kernel compiled with `nvcc`
+  - DNS and internet reachable; Ollama API answers
   - user-level installs work
   - isolation checks: no root, no host mounts, LAN blocked, `sudo`/setuid not available
 
