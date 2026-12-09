@@ -1,5 +1,7 @@
-#!/bin/sh
-# Container entrypoint: validates the keys mount, ensures host keys, runs sshd as "agent".
+#!/bin/bash
+# Container entrypoint: validates the keys mount, ensures host keys, then runs the
+# services (sshd, ollama) as "agent". If any service exits, the container exits too,
+# so the restart policy restarts the whole box instead of leaving it half-working.
 set -eu
 
 KEYS_DIR=/etc/compute_box/keys
@@ -23,4 +25,21 @@ if [ ! -f "$HOSTKEY" ]; then
 fi
 log "host key: $(ssh-keygen -lf "$HOSTKEY.pub")"
 
-exec /usr/sbin/sshd -D -e -f /etc/ssh/sshd_config
+PIDS=()
+stop_all() { kill "${PIDS[@]}" 2>/dev/null || true; }
+trap 'log "stopping"; stop_all; wait; exit 0' TERM INT
+
+/usr/sbin/sshd -D -e -f /etc/ssh/sshd_config &
+PIDS+=($!)
+log "started sshd (pid $!)"
+
+/usr/local/bin/ollama serve &
+PIDS+=($!)
+log "started ollama on ${OLLAMA_HOST} (pid $!)"
+
+status=0
+wait -n "${PIDS[@]}" || status=$?
+log "ERROR: a service exited (status ${status}); stopping the box"
+stop_all
+wait
+exit 1

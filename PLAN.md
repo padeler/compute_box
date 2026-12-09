@@ -108,3 +108,4 @@
 - No scheduled wipes; reset by removing the volume.
 - Ubuntu 26.04 LTS + CUDA 13.5, host driver ≥ 580.
 - Stacks: C, Python (uv), Node (npm), Rust, git.
+- Ollama service: always the latest release (never pinned), localhost-only in the box, models in `~/.ollama`.

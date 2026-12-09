@@ -9,6 +9,7 @@
 
 - Base `nvidia/cuda:13.5.0-cudnn-devel-ubuntu26.04` (host driver ≥ 580).
 - Preinstalled: C/C++ (gcc, clang, cmake), Python + uv, Node LTS + npm, Rust stable, git.
+- Service: Ollama, always the latest release (not pinned), on `127.0.0.1:11434`.
 - Plain Docker + `runc`. NVIDIA Container Toolkit for GPUs. No Docker-in-Docker.
 
 ## Layout
@@ -16,7 +17,7 @@
 - `Dockerfile`: image. Pinned versions are ARGs at the top. It writes the session env into `sshd_config` (`SetEnv`).
 - `rootfs/`: files copied into the image.
   - `etc/ssh/sshd_config`: non-root sshd on port 2222.
-  - `usr/local/bin/compute-box-entrypoint`: startup checks, host key, runs sshd.
+  - `usr/local/bin/compute-box-entrypoint`: startup checks, host key, runs sshd + ollama (exits if either dies).
   - `usr/local/bin/compute-box-keys`: `AuthorizedKeysCommand`, reads `/etc/compute_box/keys/*.pub`.
 - `compose.yaml`: hardened run profile (CPU). `compose.gpu.yaml`: GPU override (`GPU_DEVICES`).
 - `host/egress-firewall.sh` + `host/compute-box-firewall.service`: host-side nftables egress firewall for `cbox*` bridges.

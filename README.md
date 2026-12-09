@@ -4,6 +4,10 @@ Disposable, hardened SSH box that offers a host's spare CPU/GPU to remote agents
 
 - Agents log in as `agent` with a public key. No root, no sudo.
 - Preinstalled: C/C++, CUDA 13.5, Python + uv, Node + npm, Rust, git.
+- Services: Ollama (latest release at build time) on `127.0.0.1:11434` inside the box.
+  - Models are stored in `~/.ollama` (home volume).
+  - Agents reach it from the box or through a tunnel: `ssh -L 11434:127.0.0.1:11434 -p 2222 agent@<host>`.
+  - Get a newer Ollama: rebuild (`docker compose build`). A new release invalidates the cached layer automatically.
 - Agents install extra packages into their home directory with `uv`, `npm -g` or `cargo install`.
 
 ## Host requirements

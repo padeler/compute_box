@@ -101,7 +101,7 @@ timeout 3 bash -c "exec 3<>/dev/tcp/127.0.0.1/$LPORT; head -c 7 <&3" | grep -q '
 pkill -f -- "-L $LPORT:127.0.0.1:2222" || true
 
 # --- stacks (as seen by an SSH session) ---
-for tool in gcc g++ clang cmake make git python3 uv node npm rustc cargo nvcc; do
+for tool in gcc g++ clang cmake make git python3 uv node npm rustc cargo nvcc ollama; do
     box "command -v $tool" >/dev/null && pass "tool: $tool" || fail "tool: $tool"
 done
 box 'set -e; cd /tmp; printf "#include <stdio.h>\nint main(){puts(\"ok\");}" > t.c; gcc -o t t.c; ./t' | grep -qx ok \
@@ -112,6 +112,11 @@ box 'set -e; npm install -g --silent is-number >/dev/null; test -d ~/.npm-global
     && pass "npm -g installs to home" || fail "npm -g installs to home"
 box 'set -e; cd /tmp; rm -rf hello; cargo new -q hello; cd hello; cargo run -q' | grep -qx 'Hello, world!' \
     && pass "cargo build+run" || fail "cargo build+run"
+
+# --- services ---
+box 'curl -fsS --max-time 5 http://127.0.0.1:11434/api/version' | grep -q '"version"' \
+    && pass "ollama API on 127.0.0.1:11434" || fail "ollama API on 127.0.0.1:11434"
+box 'ollama list' >/dev/null && pass "ollama CLI talks to server" || fail "ollama CLI talks to server"
 
 # --- GPU ---
 if [ -n "${GPU_DEVICES:-}" ]; then
