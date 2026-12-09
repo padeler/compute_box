@@ -16,6 +16,12 @@ services:
     mem_limit: ${MEMORY:-16g}
     ports:
       - "${SSH_PORT:-2222}:2222"
+    networks: [compute_box_net]
+    # Public resolvers: Docker forwards DNS from the box's namespace, so a LAN resolver
+    # would be blocked by host/egress-firewall.sh.
+    dns:
+      - ${DNS1:-1.1.1.1}
+      - ${DNS2:-9.9.9.9}
     volumes:
       - ${KEYS_DIR:?set KEYS_DIR to the folder holding *.pub keys}:/etc/compute_box/keys:ro
       - home:/home/agent
@@ -23,3 +29,11 @@ services:
 
 volumes:
   home:
+
+networks:
+  compute_box_net:
+    driver: bridge
+    enable_ipv6: false
+    driver_opts:
+      # Must start with "cbox": host/egress-firewall.sh matches bridges by that prefix.
+      com.docker.network.bridge.name: ${BRIDGE_NAME:-cbox0}

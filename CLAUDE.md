@@ -19,17 +19,19 @@
   - `usr/local/bin/compute-box-entrypoint`: startup checks, host key, runs sshd.
   - `usr/local/bin/compute-box-keys`: `AuthorizedKeysCommand`, reads `/etc/compute_box/keys/*.pub`.
 - `compose.yaml`: hardened run profile (CPU). `compose.gpu.yaml`: GPU override (`GPU_DEVICES`).
-- `tests/smoke.sh`: end-to-end access, hardening, stacks and GPU tests.
+- `host/egress-firewall.sh` + `host/compute-box-firewall.service`: host-side nftables egress firewall for `cbox*` bridges.
+- `tests/smoke.sh`: end-to-end access, hardening, network, stacks and GPU tests.
 
 ## Invariants (don't break)
 
 - The container runs only as `agent`: no root, no sudo, no setuid, `cap_drop: ALL`, `no-new-privileges`, read-only rootfs.
 - The only host path mounted is the read-only keys folder.
 - GPUs are opt-in (`NVIDIA_VISIBLE_DEVICES=void` in the image).
+- Box bridges are named `cbox*`; the firewall depends on it.
 
 ## Testing
 
-- `tests/smoke.sh` (CPU), `GPU_DEVICES=0 tests/smoke.sh` (GPU). Both must pass before merging.
+- `tests/smoke.sh` (CPU), `GPU_DEVICES=0 tests/smoke.sh` (GPU), `FIREWALL=1 tests/smoke.sh` (with the firewall applied). All must pass before merging.
 
 ## More info
 

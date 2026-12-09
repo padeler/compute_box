@@ -68,8 +68,15 @@
 ## Network
 
 - Publish only the SSH port.
-- Egress: internet allowed. Host and private subnets blocked (10/8, 172.16/12, 192.168/16, 169.254/16, the host's own IPs).
-- Enforced on the host (`DOCKER-USER` iptables chain, via a provided script), on a dedicated bridge `compute_box_net`.
+- Egress: internet allowed. Blocked:
+  - private and reserved IPv4 ranges
+  - the host's directly connected subnets (the LAN may use public IPs)
+  - the host itself
+  - all IPv6
+- Enforced on the host by `host/egress-firewall.sh`: its own nftables table, matching bridges named `cbox*`.
+  - It doesn't use `DOCKER-USER`, so it doesn't depend on Docker's firewall backend.
+- The dedicated bridge `compute_box_net` has bridge name `cbox0` (`BRIDGE_NAME`).
+- DNS: public resolvers (`DNS1`/`DNS2`). Docker forwards DNS from the box's namespace, so a LAN resolver would be blocked.
 
 ## Deliverables
 
@@ -89,8 +96,8 @@
 
 1. ✅ Image + non-root sshd + key handling, CPU only.
 2. ✅ GPU via `compose.gpu.yaml`, CUDA base, stacks (C, Python, Node, Rust).
-3. Hardened `compose.yaml` + firewall script.
-4. gVisor variant + smoke and isolation tests, README.
+3. ✅ Hardened `compose.yaml` + firewall script (#1).
+4. gVisor variant (#2, on hold).
 
 ## Decisions
 

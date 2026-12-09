@@ -9,12 +9,37 @@ Disposable, hardened SSH box that offers a host's spare CPU/GPU to remote agents
 ## Host requirements
 
 - Linux with Docker + Compose.
+- `nftables` (`nft`) and `iproute2` (`ip`) for the egress firewall.
 - For GPUs:
   - NVIDIA driver ≥ 580.
   - NVIDIA Container Toolkit, with its runtime registered in Docker:
     ```sh
     sudo nvidia-ctk runtime configure --runtime=docker && sudo systemctl restart docker
     ```
+
+## Egress firewall (host)
+
+The box may reach the internet, but not the host or the LAN.
+
+- `host/egress-firewall.sh` installs its own nftables table (`inet compute_box`). It applies to every Docker bridge named `cbox*`.
+- It drops new connections from the box to:
+  - private, loopback, link-local, CGNAT, multicast and reserved IPv4 ranges
+  - every subnet the host is directly connected to (the LAN may use public IPs), plus any extra CIDRs given to `apply`
+  - the host itself, on any of its IPs and any port
+  - anything over IPv6
+- Replies to inbound SSH and tunnels are unaffected.
+
+Install it to run at boot (after the network is up, before Docker):
+
+```sh
+sudo install -m 755 host/egress-firewall.sh /usr/local/sbin/compute-box-egress-firewall
+sudo install -m 644 host/compute-box-firewall.service /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now compute-box-firewall
+```
+
+Manual use: `sudo host/egress-firewall.sh apply [EXTRA_CIDR...] | remove | status`.
+
+- Connected subnets are read when `apply` runs. Re-apply if the host's networks change.
 
 ## Run
 
@@ -39,6 +64,8 @@ Settings (environment variables):
 | `MEMORY` | `16g` | Memory limit |
 | `PIDS_LIMIT` | `4096` | Process limit |
 | `GPU_DEVICES` | required with `compose.gpu.yaml` | GPUs to expose |
+| `BRIDGE_NAME` | `cbox0` | Bridge interface name. Must start with `cbox` (the firewall matches on it); use a unique name per box |
+| `DNS1`, `DNS2` | `1.1.1.1`, `9.9.9.9` | DNS resolvers for the box. LAN resolvers are blocked by the firewall |
 
 ## Connect
 
@@ -56,15 +83,19 @@ ssh -p 2222 agent@<host>
 docker compose down -v   # removes the home volume: user installs, data, host key
 ```
 
+- `KEYS_DIR` must also be set for `down`.
+
 ## Security
 
 - Runs as an unprivileged user with all capabilities dropped, `no-new-privileges`, no setuid binaries and a read-only root filesystem.
 - The only host path the box sees is the read-only keys folder.
-- Not yet implemented: blocking LAN egress on the host, and the gVisor profile. See `PLAN.md`.
+- Network: the box gets internet only once the host egress firewall is active (see above). Without it, the box can reach the host and the LAN.
+- Not yet implemented: the gVisor profile (#2).
 
 ## Test
 
 ```sh
 tests/smoke.sh                 # CPU
 GPU_DEVICES=0 tests/smoke.sh   # with GPU
+sudo host/egress-firewall.sh apply && FIREWALL=1 tests/smoke.sh   # with firewall checks
 ```

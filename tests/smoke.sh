@@ -2,6 +2,8 @@
 # Smoke + isolation tests for compute_box: SSH, hardening, stacks, optional GPU.
 # Usage: tests/smoke.sh                 (CPU only)
 #        GPU_DEVICES=0 tests/smoke.sh   (also tests the GPU via compose.gpu.yaml)
+#        FIREWALL=1 tests/smoke.sh      (also checks LAN/host are blocked; needs
+#                                        `sudo host/egress-firewall.sh apply` first)
 # Builds the image, starts a throwaway box, tears it down.
 set -euo pipefail
 
@@ -13,7 +15,9 @@ FAILED=0
 COMPOSE=(docker compose --progress quiet -p "$PROJECT" -f "$ROOT/compose.yaml")
 [ -z "${GPU_DEVICES:-}" ] || COMPOSE+=(-f "$ROOT/compose.gpu.yaml")
 
+HOST_LISTENER_PID=""
 cleanup() {
+    [ -z "$HOST_LISTENER_PID" ] || kill "$HOST_LISTENER_PID" 2>/dev/null || true
     "${COMPOSE[@]}" down -v >/dev/null 2>&1 || true
     rm -rf "$WORK"
 }
@@ -27,7 +31,7 @@ ssh-keygen -q -t ed25519 -N '' -f "$WORK/id_test"
 cp "$WORK/id_test.pub" "$WORK/keys/test.pub"
 ssh-keygen -q -t ed25519 -N '' -f "$WORK/id_other"   # not authorized
 
-export KEYS_DIR="$WORK/keys" SSH_PORT="$PORT"
+export KEYS_DIR="$WORK/keys" SSH_PORT="$PORT" BRIDGE_NAME="cbox-t$$"
 "${COMPOSE[@]}" up -d --build --quiet-pull >/dev/null
 
 SSH_OPTS=(-p "$PORT" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=5)
@@ -59,6 +63,34 @@ box 'touch /tmp/x && rm /tmp/x' && pass "/tmp writable" || fail "/tmp writable"
 
 # --- isolation ---
 [ "$(box 'ls /proc | grep -c "^[0-9]"')" -lt 50 ] && pass "own PID namespace" || fail "own PID namespace"
+
+# --- network ---
+box 'getent hosts pypi.org' >/dev/null && pass "DNS resolves" || fail "DNS resolves"
+box 'curl -fsS -o /dev/null --max-time 10 https://pypi.org/simple/' && pass "internet reachable" || fail "internet reachable"
+
+# Exit code 124 = connect timed out = silently dropped by the firewall.
+is_blocked() {
+    local rc=0
+    box "timeout 3 bash -c 'exec 3<>/dev/tcp/$1/$2'" 2>/dev/null || rc=$?
+    [ "$rc" -eq 124 ]
+}
+if [ "${FIREWALL:-0}" = 1 ]; then
+    # A known-open port on the host, so "blocked" can't come from an unrelated host firewall.
+    HOST_PORT=$((PORT + 2))
+    python3 -m http.server --bind 0.0.0.0 "$HOST_PORT" >/dev/null 2>&1 &
+    HOST_LISTENER_PID=$!
+    sleep 0.5
+    timeout 3 bash -c "exec 3<>/dev/tcp/127.0.0.1/$HOST_PORT" || fail "host test listener on :$HOST_PORT"
+    BOX_GW="$(docker network inspect "${PROJECT}_compute_box_net" -f '{{(index .IPAM.Config 0).Gateway}}')"
+    HOST_IP="$(ip -4 route get 1.1.1.1 | awk '{for(i=1;i<NF;i++) if($i=="src") print $(i+1)}')"
+    LAN_GW="$(ip -4 route show default | awk '{print $3; exit}')"
+    is_blocked "$BOX_GW" "$HOST_PORT" && pass "host via bridge gateway ($BOX_GW) blocked" || fail "host via bridge gateway ($BOX_GW) blocked"
+    is_blocked "$HOST_IP" "$HOST_PORT" && pass "host LAN IP ($HOST_IP) blocked" || fail "host LAN IP ($HOST_IP) blocked"
+    is_blocked 172.17.0.1 "$HOST_PORT" && pass "host via docker0 (172.17.0.1) blocked" || fail "host via docker0 (172.17.0.1) blocked"
+    is_blocked "$LAN_GW" 80 && pass "LAN gateway ($LAN_GW) blocked" || fail "LAN gateway ($LAN_GW) blocked"
+else
+    echo "SKIP  firewall checks (apply host/egress-firewall.sh, then run with FIREWALL=1)"
+fi
 
 # --- tunnels ---
 LPORT=$((PORT + 1))
