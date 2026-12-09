@@ -19,6 +19,7 @@
   - `etc/ssh/sshd_config`: non-root sshd on port 2222.
   - `usr/local/bin/compute-box-entrypoint`: startup checks, host key, runs sshd + ollama (exits if either dies).
   - `usr/local/bin/compute-box-keys`: `AuthorizedKeysCommand`, reads `/etc/compute_box/keys/*.pub`.
+  - `usr/share/compute_box/README.md`: guide for agents, linked to `~/README.md` at startup. Keep it in sync with image changes.
 - `compose.yaml`: hardened run profile (CPU). `compose.gpu.yaml`: GPU override (`GPU_DEVICES`).
 - `host/egress-firewall.sh` + `host/compute-box-firewall.service`: host-side nftables egress firewall for `cbox*` bridges.
 - `tests/smoke.sh`: end-to-end access, hardening, network, stacks and GPU tests.

@@ -84,11 +84,13 @@ RUN printf 'SetEnv' >> /etc/ssh/sshd_config \
     done \
     && echo >> /etc/ssh/sshd_config
 COPY --chmod=755 rootfs/usr/local/bin/ /usr/local/bin/
+COPY --chmod=644 rootfs/usr/share/compute_box/README.md /usr/share/compute_box/README.md
 
 # Drop image-provided host keys (generated per box at first start) and all setuid/setgid bits.
 RUN rm -f /etc/ssh/ssh_host_* \
     && find / -xdev -perm /6000 -type f -exec chmod ug-s {} + \
-    && mkdir -p /etc/compute_box/keys
+    && mkdir -p /etc/compute_box/keys \
+    && chmod 755 /usr/share/compute_box
 
 USER agent
 WORKDIR /home/agent

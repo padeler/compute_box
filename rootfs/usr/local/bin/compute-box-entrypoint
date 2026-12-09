@@ -25,6 +25,10 @@ if [ ! -f "$HOSTKEY" ]; then
 fi
 log "host key: $(ssh-keygen -lf "$HOSTKEY.pub")"
 
+# Agent guide: a link to the image copy, so it is always current even on an old volume.
+ln -sfn /usr/share/compute_box/README.md "$HOME/README.md"
+mkdir -p "$HOME/work"
+
 PIDS=()
 stop_all() { kill "${PIDS[@]}" 2>/dev/null || true; }
 trap 'log "stopping"; stop_all; wait; exit 0' TERM INT

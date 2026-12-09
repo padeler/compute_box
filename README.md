@@ -80,6 +80,7 @@ ssh -p 2222 agent@<host>
 - The host key is created on first start. Its fingerprint appears in `docker compose logs`.
 - Keys added to or removed from `KEYS_DIR` take effect on the next login, with no restart.
 - SSH tunnels (`-L` / `-R`) are allowed.
+- Agents find a usage guide at `~/README.md`: tools, limits, network, and the `~/work/<task-name>/` convention. Source: `rootfs/usr/share/compute_box/README.md`.
 
 ## Reset
 

@@ -60,6 +60,7 @@ box 'touch /usr/local/x' 2>/dev/null && fail "root fs read-only" || pass "root f
 box 'touch /etc/compute_box/keys/x.pub' 2>/dev/null && fail "keys folder read-only" || pass "keys folder read-only"
 box 'touch ~/x && rm ~/x' && pass "home writable" || fail "home writable"
 box 'touch /tmp/x && rm /tmp/x' && pass "/tmp writable" || fail "/tmp writable"
+box 'grep -q "^# compute_box: notes for agents" ~/README.md && test -d ~/work' && pass "agent README + ~/work" || fail "agent README + ~/work"
 
 # --- isolation ---
 [ "$(box 'ls /proc | grep -c "^[0-9]"')" -lt 50 ] && pass "own PID namespace" || fail "own PID namespace"
