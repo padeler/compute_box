@@ -2,6 +2,7 @@
 # Smoke + isolation tests for compute_box: SSH, hardening, stacks, optional GPU.
 # Usage: tests/smoke.sh                 (CPU only)
 #        GPU_DEVICES=0 tests/smoke.sh   (also tests the GPU via compose.gpu.yaml)
+#        GPU_DEVICES=0 HEADLESS_X=1 tests/smoke.sh   (also tests the headless X server)
 #        FIREWALL=1 tests/smoke.sh      (also checks LAN/host are blocked; needs
 #                                        `sudo host/egress-firewall.sh apply` first)
 # Builds the image, starts a throwaway box, tears it down.
@@ -67,7 +68,7 @@ box 'grep -q "^# compute_box: notes for agents" ~/README.md && test -d ~/work' &
 
 # --- network ---
 box 'getent hosts pypi.org' >/dev/null && pass "DNS resolves" || fail "DNS resolves"
-box 'curl -fsS -o /dev/null --max-time 10 https://pypi.org/simple/' && pass "internet reachable" || fail "internet reachable"
+box 'curl -fsS -o /dev/null --max-time 10 https://pypi.org/simple/six/' && pass "internet reachable" || fail "internet reachable"
 
 # Exit code 124 = connect timed out = silently dropped by the firewall.
 is_blocked() {
@@ -125,6 +126,14 @@ if [ -n "${GPU_DEVICES:-}" ]; then
     box 'set -e; cd /tmp
         printf "__global__ void k(int*x){x[threadIdx.x]=threadIdx.x*2;}\nint main(){int*d,h[4];cudaMalloc(&d,16);k<<<1,4>>>(d);cudaMemcpy(h,d,16,cudaMemcpyDeviceToHost);return !(h[3]==6);}\n" > v.cu
         nvcc -o v v.cu; ./v' && pass "CUDA kernel compile+run" || fail "CUDA kernel compile+run"
+    if [ "${HEADLESS_X:-0}" = 1 ]; then
+        for _ in $(seq 1 20); do box 'DISPLAY=:0 xdpyinfo' >/dev/null 2>&1 && break; sleep 0.5; done
+        box 'DISPLAY=:0 xdpyinfo' | grep -q 'dimensions:' && pass "headless X on :0" || fail "headless X on :0"
+        box 'DISPLAY=:0 glxinfo -B' | grep -q 'OpenGL vendor string: NVIDIA' \
+            && pass "X renders on NVIDIA (GLX)" || fail "X renders on NVIDIA (GLX)"
+    else
+        box 'test -e /tmp/.X11-unix/X0' && fail "no X without opt-in" || pass "no X without opt-in"
+    fi
 else
     box 'command -v nvidia-smi' >/dev/null && fail "no GPU without opt-in" || pass "no GPU without opt-in"
 fi

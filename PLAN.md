@@ -99,6 +99,7 @@
 2. ✅ GPU via `compose.gpu.yaml`, CUDA base, stacks (C, Python, Node, Rust).
 3. ✅ Hardened `compose.yaml` + firewall script (#1).
 4. gVisor variant (#2, on hold).
+5. Headless X service (#3).
 
 ## Decisions
 
@@ -109,4 +110,6 @@
 - No scheduled wipes; reset by removing the volume.
 - Ubuntu 26.04 LTS + CUDA 13.5, host driver ≥ 580.
 - Stacks: C, Python (uv), Node (npm), Rust, git.
+- Headless X (#3): opt-in (`HEADLESS_X=1`), GPU only, Xorg as `agent` on the first visible GPU with a fake monitor (`ConnectedMonitor` + `CustomEDID`). No VT, no input devices, no TCP. No WM or audio.
+  - Driver capabilities `graphics,display` let the toolkit inject the host-matching Xorg driver; the image stays driver-agnostic.
 - Ollama service: always the latest release (never pinned), localhost-only in the box, models in `~/.ollama`.

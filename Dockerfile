@@ -23,6 +23,7 @@ RUN apt-get update \
         build-essential clang lld cmake ninja-build gdb pkg-config \
         python3 python3-dev python3-venv \
         tmux htop nvtop rsync jq unzip zip xz-utils zstd less file procps \
+        xserver-xorg-core xkb-data x11-xkb-utils x11-xserver-utils x11-utils mesa-utils \
     && rm -rf /var/lib/apt/lists/*
 
 # --- uv (Python versions, venvs, packages; all user-level) ---
@@ -85,12 +86,13 @@ RUN printf 'SetEnv' >> /etc/ssh/sshd_config \
     && echo >> /etc/ssh/sshd_config
 COPY --chmod=755 rootfs/usr/local/bin/ /usr/local/bin/
 COPY --chmod=644 rootfs/usr/share/compute_box/README.md /usr/share/compute_box/README.md
+COPY --chmod=644 rootfs/usr/share/compute_box/edid/ /usr/share/compute_box/edid/
 
 # Drop image-provided host keys (generated per box at first start) and all setuid/setgid bits.
 RUN rm -f /etc/ssh/ssh_host_* \
     && find / -xdev -perm /6000 -type f -exec chmod ug-s {} + \
     && mkdir -p /etc/compute_box/keys \
-    && chmod 755 /usr/share/compute_box
+    && chmod 755 /usr/share/compute_box /usr/share/compute_box/edid
 
 USER agent
 WORKDIR /home/agent

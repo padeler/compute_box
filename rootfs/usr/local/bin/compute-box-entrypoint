@@ -1,7 +1,8 @@
 #!/bin/bash
 # Container entrypoint: validates the keys mount, ensures host keys, then runs the
-# services (sshd, ollama) as "agent". If any service exits, the container exits too,
-# so the restart policy restarts the whole box instead of leaving it half-working.
+# services (sshd, ollama, optional headless Xorg) as "agent". If any service exits,
+# the container exits too, so the restart policy restarts the whole box instead of
+# leaving it half-working.
 set -eu
 
 KEYS_DIR=/etc/compute_box/keys
@@ -16,6 +17,7 @@ die() { log "ERROR: $*"; exit 1; }
 ls "$KEYS_DIR"/*.pub >/dev/null 2>&1 || die "no *.pub files in $KEYS_DIR"
 log "authorized key files: $(ls "$KEYS_DIR"/*.pub | wc -l)"
 [ -w "$HOME" ] || die "$HOME is not writable; mount a volume at $HOME"
+case "${HEADLESS_X:=0}" in 0|1) ;; *) die "HEADLESS_X must be 0 or 1, got '$HEADLESS_X'" ;; esac
 
 if [ ! -f "$HOSTKEY" ]; then
     mkdir -p "$HOSTKEY_DIR"
@@ -40,6 +42,12 @@ log "started sshd (pid $!)"
 /usr/local/bin/ollama serve &
 PIDS+=($!)
 log "started ollama on ${OLLAMA_HOST} (pid $!)"
+
+if [ "$HEADLESS_X" = 1 ]; then
+    /usr/local/bin/compute-box-xorg &
+    PIDS+=($!)
+    log "started headless Xorg (pid $!)"
+fi
 
 status=0
 wait -n "${PIDS[@]}" || status=$?

@@ -1,0 +1,59 @@
+#!/bin/bash
+# Headless Xorg on the box's first visible NVIDIA GPU, run as "agent" (no root, no VT).
+# A fake monitor (ConnectedMonitor + CustomEDID) gives a real framebuffer without a display.
+# The config is generated per start (the rootfs is read-only) and Xorg is exec'd.
+set -eu
+
+DISPLAY_NUM="${XORG_DISPLAY:-:0}"
+CONNECTOR="${XORG_CONNECTOR:-DP-0}"
+RESOLUTION="${XORG_RESOLUTION:-1920x1080}"
+EDID=/usr/share/compute_box/edid/1080p.bin
+CONF=/tmp/compute_box-xorg.conf
+LOG="$HOME/.compute_box/Xorg${DISPLAY_NUM#:}.log"
+
+die() { echo "compute_box: ERROR: $*" >&2; exit 1; }
+
+[[ "$RESOLUTION" =~ ^([0-9]+)x([0-9]+)$ ]] || die "XORG_RESOLUTION must be WIDTHxHEIGHT, got '$RESOLUTION'"
+WIDTH="${BASH_REMATCH[1]}"
+HEIGHT="${BASH_REMATCH[2]}"
+
+# Xorg wants a decimal BusID "PCI:bus:dev:fn"; nvidia-smi gives hex "00000000:0B:00.0".
+pci="$(nvidia-smi --query-gpu=pci.bus_id --format=csv,noheader -i 0 2>/dev/null)" \
+    || die "headless X needs a GPU: run with compose.gpu.yaml (nvidia-smi failed)"
+IFS=':.' read -r _ bus dev fn <<<"$pci"
+BUS_ID="$(printf 'PCI:%d:%d:%d' "0x$bus" "0x$dev" "0x$fn")"
+
+cat >"$CONF" <<EOF
+Section "ServerFlags"
+    Option "AutoAddGPU" "false"
+    Option "AutoAddDevices" "false"
+    Option "AutoEnableDevices" "false"
+    Option "DontVTSwitch" "true"
+EndSection
+
+Section "Device"
+    Identifier "NvidiaGPU"
+    Driver     "nvidia"
+    BusID      "$BUS_ID"
+    Option     "AllowEmptyInitialConfiguration" "true"
+    Option     "ConnectedMonitor" "$CONNECTOR"
+    Option     "UseDisplayDevice" "$CONNECTOR"
+    Option     "CustomEDID" "$CONNECTOR:$EDID"
+EndSection
+
+Section "Screen"
+    Identifier   "Screen0"
+    Device       "NvidiaGPU"
+    DefaultDepth 24
+    SubSection "Display"
+        Depth   24
+        Virtual $WIDTH $HEIGHT
+    EndSubSection
+EndSection
+EOF
+
+mkdir -p "$HOME/.compute_box" /tmp/.X11-unix
+chmod 1777 /tmp/.X11-unix
+echo "compute_box: Xorg $DISPLAY_NUM on GPU $BUS_ID ($CONNECTOR, ${WIDTH}x${HEIGHT}), log $LOG" >&2
+exec /usr/lib/xorg/Xorg "$DISPLAY_NUM" -config "$CONF" \
+    -noreset -novtswitch -sharevts -nolisten tcp -logfile "$LOG"

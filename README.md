@@ -8,6 +8,7 @@ Disposable, hardened SSH box that offers a host's spare CPU/GPU to remote agents
   - Models are stored in `~/.ollama` (home volume).
   - Agents reach it from the box or through a tunnel: `ssh -L 11434:127.0.0.1:11434 -p 2222 agent@<host>`.
   - Get a newer Ollama: rebuild (`docker compose build`). A new release invalidates the cached layer automatically.
+- Optional headless X server (`HEADLESS_X=1`, GPU only): Xorg on the box's first GPU with a fake monitor, `DISPLAY=:0` inside the box.
 - Agents install extra packages into their home directory with `uv`, `npm -g` or `cargo install`.
 
 ## Host requirements
@@ -56,6 +57,9 @@ docker compose up -d --build
 
 # With GPUs (index, comma list, UUID, or "all")
 GPU_DEVICES=0 docker compose -f compose.yaml -f compose.gpu.yaml up -d --build
+
+# With GPU + headless X on that GPU
+GPU_DEVICES=0 HEADLESS_X=1 docker compose -f compose.yaml -f compose.gpu.yaml up -d --build
 ```
 
 Settings (environment variables):
@@ -68,6 +72,9 @@ Settings (environment variables):
 | `MEMORY` | `16g` | Memory limit |
 | `PIDS_LIMIT` | `4096` | Process limit |
 | `GPU_DEVICES` | required with `compose.gpu.yaml` | GPUs to expose |
+| `HEADLESS_X` | `0` | `1`: run headless Xorg (`:0`) on the first GPU in `GPU_DEVICES`. Needs `compose.gpu.yaml` |
+| `XORG_CONNECTOR` | `DP-0` | GPU output faked as connected (see `~/.compute_box/Xorg0.log` in the box for names) |
+| `XORG_RESOLUTION` | `1920x1080` | X screen size; must be a mode of the built-in EDID (Dell S2725DS: up to 2560x1440) |
 | `BRIDGE_NAME` | `cbox0` | Bridge interface name. Must start with `cbox` (the firewall matches on it); use a unique name per box |
 | `DNS1`, `DNS2` | `1.1.1.1`, `9.9.9.9` | DNS resolvers for the box. LAN resolvers are blocked by the firewall |
 
@@ -95,6 +102,7 @@ docker compose down -v   # removes the home volume: user installs, data, host ke
 - Runs as an unprivileged user with all capabilities dropped, `no-new-privileges`, no setuid binaries and a read-only root filesystem.
 - The only host path the box sees is the read-only keys folder.
 - Network: the box gets internet only once the host egress firewall is active (see above). Without it, the box can reach the host and the LAN.
+- Headless X: Xorg runs as `agent` without a VT or input devices, TCP disabled. `compose.gpu.yaml` adds the `graphics,display` driver capabilities (GL/EGL/Vulkan libs and the host-matching Xorg driver).
 - Not yet implemented: the gVisor profile (#2).
 
 ## Test
@@ -102,5 +110,6 @@ docker compose down -v   # removes the home volume: user installs, data, host ke
 ```sh
 tests/smoke.sh                 # CPU
 GPU_DEVICES=0 tests/smoke.sh   # with GPU
+GPU_DEVICES=0 HEADLESS_X=1 tests/smoke.sh   # with GPU + headless X
 sudo host/egress-firewall.sh apply && FIREWALL=1 tests/smoke.sh   # with firewall checks
 ```

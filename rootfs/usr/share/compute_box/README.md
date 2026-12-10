@@ -63,6 +63,7 @@ nvidia-smi                             # GPU(s), if any were given to this box
 | Node | Node.js LTS, `npm` |
 | Rust | stable `rustc`, `cargo`, `clippy`, `rustfmt` |
 | LLMs | Ollama service (see below) |
+| X11 | headless X server, if enabled (see below); `xrandr`, `xset`, `xdpyinfo`, `glxinfo` |
 | Tools | git, git-lfs, curl, wget, tmux, htop, nvtop, rsync, jq, zip/unzip, zstd |
 
 ## Installing more (user-level only)
@@ -100,6 +101,23 @@ curl http://127.0.0.1:11434/api/generate -d '{"model":"<model>","prompt":"hi"}'
 
 - It uses the GPU if one is present, otherwise the CPU.
 - Remove models you pulled for a one-off task (`ollama rm <model>`) unless they're likely to be reused.
+
+## Headless X server
+
+On some GPU boxes the operator enables an X server on display `:0`, rendering on the first GPU with a virtual monitor (default 1920x1080). Use it for GUI apps, OpenGL/Vulkan rendering, simulators, screenshots.
+
+```sh
+export DISPLAY=:0
+xdpyinfo | grep dimensions       # fails if X isn't enabled on this box
+glxinfo -B | grep renderer       # should name the NVIDIA GPU
+```
+
+- `DISPLAY` isn't set by default; export it yourself.
+- Shared by every agent: don't change the resolution (`xrandr`) and close your windows when done.
+- There's no window manager or audio. Install a WM in `~` if your app needs one.
+- No keyboard/mouse devices; drive apps with `xdotool`-style tools or their own APIs.
+- Don't start another X server. Offscreen rendering via EGL works without X too.
+- Server log: `~/.compute_box/Xorg0.log`.
 
 ## Network
 

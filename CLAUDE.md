@@ -10,6 +10,7 @@
 - Base `nvidia/cuda:13.5.0-cudnn-devel-ubuntu26.04` (host driver ≥ 580).
 - Preinstalled: C/C++ (gcc, clang, cmake), Python + uv, Node LTS + npm, Rust stable, git.
 - Service: Ollama, always the latest release (not pinned), on `127.0.0.1:11434`.
+- Optional service: headless Xorg on the first GPU (`HEADLESS_X=1`, GPU only), `DISPLAY=:0`.
 - Plain Docker + `runc`. NVIDIA Container Toolkit for GPUs. No Docker-in-Docker.
 
 ## Layout
@@ -17,7 +18,9 @@
 - `Dockerfile`: image. Node, uv and Rust versions are pinned ARGs; Ollama is always the latest. It writes the session env into `sshd_config` (`SetEnv`).
 - `rootfs/`: files copied into the image.
   - `etc/ssh/sshd_config`: non-root sshd on port 2222.
-  - `usr/local/bin/compute-box-entrypoint`: startup checks, host key, runs sshd + ollama (exits if either dies).
+  - `usr/local/bin/compute-box-entrypoint`: startup checks, host key, runs sshd + ollama + optional Xorg (exits if any dies).
+  - `usr/local/bin/compute-box-xorg`: writes the Xorg config (BusID, fake monitor, EDID) to `/tmp` and execs Xorg.
+  - `usr/share/compute_box/edid/1080p.bin`: fake monitor EDID (Dell S2725DS).
   - `usr/local/bin/compute-box-keys`: `AuthorizedKeysCommand`, reads `/etc/compute_box/keys/*.pub`.
   - `usr/share/compute_box/README.md`: guide for agents, linked to `~/README.md` at startup. Keep it in sync with image changes.
 - `compose.yaml`: hardened run profile (CPU). `compose.gpu.yaml`: GPU override (`GPU_DEVICES`).
@@ -33,7 +36,7 @@
 
 ## Testing
 
-- `tests/smoke.sh` (CPU), `GPU_DEVICES=0 tests/smoke.sh` (GPU), `FIREWALL=1 tests/smoke.sh` (with the firewall applied). All must pass before merging.
+- `tests/smoke.sh` (CPU), `GPU_DEVICES=0 tests/smoke.sh` (GPU), `GPU_DEVICES=0 HEADLESS_X=1 tests/smoke.sh` (GPU + X), `FIREWALL=1 tests/smoke.sh` (with the firewall applied). All must pass before merging.
 
 ## More info
 

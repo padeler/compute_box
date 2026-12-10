@@ -1,9 +1,15 @@
 # GPU override. Usage:
 #   KEYS_DIR=... GPU_DEVICES=0 docker compose -f compose.yaml -f compose.gpu.yaml up -d
 # GPU_DEVICES: "all", or comma-separated indexes/UUIDs (see `nvidia-smi -L`), e.g. 0,1.
+# HEADLESS_X=1: also run a headless Xorg (DISPLAY=:0) on the first GPU in GPU_DEVICES.
 # Requires the "nvidia" runtime registered in Docker (`nvidia-ctk runtime configure --runtime=docker`).
 services:
   compute_box:
     runtime: nvidia
     environment:
       NVIDIA_VISIBLE_DEVICES: ${GPU_DEVICES:?set GPU_DEVICES, e.g. 0, 0,1, all or GPU-<uuid>}
+      # graphics: GL/EGL/Vulkan libs; display: the host-matching Xorg driver for HEADLESS_X.
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility,graphics,display
+      HEADLESS_X: ${HEADLESS_X:-0}
+      XORG_CONNECTOR: ${XORG_CONNECTOR:-DP-0}
+      XORG_RESOLUTION: ${XORG_RESOLUTION:-1920x1080}
