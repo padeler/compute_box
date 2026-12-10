@@ -2,7 +2,8 @@
 # Smoke + isolation tests for compute_box: SSH, hardening, stacks, optional GPU.
 # Usage: tests/smoke.sh                 (CPU only)
 #        GPU_DEVICES=0 tests/smoke.sh   (also tests the GPU via compose.gpu.yaml)
-#        GPU_DEVICES=0 HEADLESS_X=1 tests/smoke.sh   (also tests the headless X server)
+#        GPU_DEVICES=0 HEADLESS_X=1 tests/smoke.sh   (also tests the headless X server;
+#                                        add XORG_CONNECTOR=none if the host drives a display on GPU 0)
 #        FIREWALL=1 tests/smoke.sh      (also checks LAN/host are blocked; needs
 #                                        `sudo host/egress-firewall.sh apply` first)
 # Builds the image, starts a throwaway box, tears it down.

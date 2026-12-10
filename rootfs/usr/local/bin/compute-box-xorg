@@ -1,6 +1,7 @@
 #!/bin/bash
 # Headless Xorg on the box's first visible NVIDIA GPU, run as "agent" (no root, no VT).
-# A fake monitor (ConnectedMonitor + CustomEDID) gives a real framebuffer without a display.
+# A fake monitor (ConnectedMonitor + CustomEDID) gives a real framebuffer without a display;
+# XORG_CONNECTOR=none uses no display device instead (for GPUs that drive a host display).
 # The config is generated per start (the rootfs is read-only) and Xorg is exec'd.
 set -eu
 
@@ -23,6 +24,16 @@ pci="$(nvidia-smi --query-gpu=pci.bus_id --format=csv,noheader -i 0 2>/dev/null)
 IFS=':.' read -r _ bus dev fn <<<"$pci"
 BUS_ID="$(printf 'PCI:%d:%d:%d' "0x$bus" "0x$dev" "0x$fn")"
 
+# A fake monitor needs DRM master on the GPU, which fails if the host already drives a
+# display on it (desktop X/Wayland). CONNECTOR=none: X screen without any display device.
+if [ "$CONNECTOR" = none ]; then
+    DISPLAY_OPTIONS='    Option     "UseDisplayDevice" "None"'
+else
+    DISPLAY_OPTIONS="    Option     \"ConnectedMonitor\" \"$CONNECTOR\"
+    Option     \"UseDisplayDevice\" \"$CONNECTOR\"
+    Option     \"CustomEDID\" \"$CONNECTOR:$EDID\""
+fi
+
 cat >"$CONF" <<EOF
 Section "ServerFlags"
     Option "AutoAddGPU" "false"
@@ -36,9 +47,7 @@ Section "Device"
     Driver     "nvidia"
     BusID      "$BUS_ID"
     Option     "AllowEmptyInitialConfiguration" "true"
-    Option     "ConnectedMonitor" "$CONNECTOR"
-    Option     "UseDisplayDevice" "$CONNECTOR"
-    Option     "CustomEDID" "$CONNECTOR:$EDID"
+$DISPLAY_OPTIONS
 EndSection
 
 Section "Screen"

@@ -113,7 +113,7 @@ glxinfo -B | grep renderer       # should name the NVIDIA GPU
 ```
 
 - `DISPLAY` isn't set by default; export it yourself.
-- Shared by every agent: don't change the resolution (`xrandr`) and close your windows when done.
+- Shared by every agent: don't change the resolution (`xrandr`; on some boxes the screen has no outputs and a fixed size) and close your windows when done.
 - There's no window manager or audio. Install a WM in `~` if your app needs one.
 - No keyboard/mouse devices; drive apps with `xdotool`-style tools or their own APIs.
 - Don't start another X server. Offscreen rendering via EGL works without X too.

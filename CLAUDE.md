@@ -19,7 +19,7 @@
 - `rootfs/`: files copied into the image.
   - `etc/ssh/sshd_config`: non-root sshd on port 2222.
   - `usr/local/bin/compute-box-entrypoint`: startup checks, host key, runs sshd + ollama + optional Xorg (exits if any dies).
-  - `usr/local/bin/compute-box-xorg`: writes the Xorg config (BusID, fake monitor, EDID) to `/tmp` and execs Xorg.
+  - `usr/local/bin/compute-box-xorg`: writes the Xorg config (BusID, fake monitor + EDID, or none with `XORG_CONNECTOR=none`) to `/tmp` and execs Xorg.
   - `usr/share/compute_box/edid/1080p.bin`: fake monitor EDID (Dell S2725DS).
   - `usr/local/bin/compute-box-keys`: `AuthorizedKeysCommand`, reads `/etc/compute_box/keys/*.pub`.
   - `usr/share/compute_box/README.md`: guide for agents, linked to `~/README.md` at startup. Keep it in sync with image changes.
@@ -37,7 +37,7 @@
 
 ## Testing
 
-- `tests/smoke.sh` (CPU), `GPU_DEVICES=0 tests/smoke.sh` (GPU), `GPU_DEVICES=0 HEADLESS_X=1 tests/smoke.sh` (GPU + X), `FIREWALL=1 tests/smoke.sh` (with the firewall applied). All must pass before merging.
+- `tests/smoke.sh` (CPU), `GPU_DEVICES=0 tests/smoke.sh` (GPU), `GPU_DEVICES=0 HEADLESS_X=1 tests/smoke.sh` (GPU + X; add `XORG_CONNECTOR=none` if the host drives a display on that GPU), `FIREWALL=1 tests/smoke.sh` (with the firewall applied). All must pass before merging.
 
 ## More info
 

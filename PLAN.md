@@ -112,5 +112,6 @@
 - Ubuntu 26.04 LTS + CUDA 13.5, host driver ≥ 580.
 - Stacks: C, Python (uv), Node (npm), Rust, git.
 - Headless X (#3): opt-in (`HEADLESS_X=1`), GPU only, Xorg as `agent` on the first visible GPU with a fake monitor (`ConnectedMonitor` + `CustomEDID`). No VT, no input devices, no TCP. No WM or audio.
+  - `XORG_CONNECTOR=none`: no display device (`UseDisplayDevice None`). The fake monitor needs DRM master, which the host compositor holds if it drives a display on that GPU; a non-root box can't (and mustn't) take it.
   - Driver capabilities `graphics,display` let the toolkit inject the host-matching Xorg driver; the image stays driver-agnostic.
 - Ollama service: always the latest release (never pinned), localhost-only in the box, models in `~/.ollama`.

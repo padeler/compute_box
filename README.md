@@ -85,8 +85,8 @@ Settings (`.env` or environment variables; all listed in `.env.example`):
 | `PIDS_LIMIT` | `4096` | Process limit |
 | `GPU_DEVICES` | required with `compose.gpu.yaml` | GPUs to expose |
 | `HEADLESS_X` | `0` | `1`: run headless Xorg (`:0`) on the first GPU in `GPU_DEVICES`. Needs `compose.gpu.yaml` |
-| `XORG_CONNECTOR` | `DP-0` | GPU output faked as connected (see `~/.compute_box/Xorg0.log` in the box for names) |
-| `XORG_RESOLUTION` | `1920x1080` | X screen size; must be a mode of the built-in EDID (Dell S2725DS: up to 2560x1440) |
+| `XORG_CONNECTOR` | `DP-0` | GPU output faked as connected (see `~/.compute_box/Xorg0.log` in the box for names). `none`: no fake monitor, fixed-size screen without RandR outputs; required if the host drives a display on that GPU (Xorg fails with "Failed to acquire modesetting permission") |
+| `XORG_RESOLUTION` | `1920x1080` | X screen size; with a fake monitor, must be a mode of the built-in EDID (Dell S2725DS: up to 2560x1440) |
 | `BRIDGE_NAME` | `cbox0` | Bridge interface name. Must start with `cbox` (the firewall matches on it); use a unique name per box |
 | `DNS1`, `DNS2` | `1.1.1.1`, `9.9.9.9` | DNS resolvers for the box. LAN resolvers are blocked by the firewall |
 
