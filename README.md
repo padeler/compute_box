@@ -48,6 +48,18 @@ Manual use: `sudo host/egress-firewall.sh apply [EXTRA_CIDR...] | remove | statu
 
 ## Run
 
+Settings go in `.env` (read by Docker Compose from this folder) or in shell variables (these win):
+
+```sh
+cp .env.example .env   # then edit: KEYS_DIR is required, the rest are commented defaults
+docker compose up -d --build
+```
+
+- GPU mode still needs `compose.gpu.yaml`: pass `-f`, or uncomment `COMPOSE_FILE` in `.env`.
+- `tests/smoke.sh` ignores `.env`.
+
+Without `.env`:
+
 ```sh
 # Folder holding one or more *.pub files; each one grants login as "agent".
 export KEYS_DIR=/path/to/pubkeys
@@ -62,7 +74,7 @@ GPU_DEVICES=0 docker compose -f compose.yaml -f compose.gpu.yaml up -d --build
 GPU_DEVICES=0 HEADLESS_X=1 docker compose -f compose.yaml -f compose.gpu.yaml up -d --build
 ```
 
-Settings (environment variables):
+Settings (`.env` or environment variables; all listed in `.env.example`):
 
 | Variable | Default | Meaning |
 |---|---|---|
@@ -95,7 +107,7 @@ ssh -p 2222 agent@<host>
 docker compose down -v   # removes the home volume: user installs, data, host key
 ```
 
-- `KEYS_DIR` must also be set for `down`.
+- `KEYS_DIR` must also be set for `down` (in `.env` or the shell).
 
 ## Security
 

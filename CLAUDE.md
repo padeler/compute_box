@@ -24,8 +24,9 @@
   - `usr/local/bin/compute-box-keys`: `AuthorizedKeysCommand`, reads `/etc/compute_box/keys/*.pub`.
   - `usr/share/compute_box/README.md`: guide for agents, linked to `~/README.md` at startup. Keep it in sync with image changes.
 - `compose.yaml`: hardened run profile (CPU). `compose.gpu.yaml`: GPU override (`GPU_DEVICES`).
+- `.env.example`: template for `.env` (all settings, defaults). Keep in sync with compose variables.
 - `host/egress-firewall.sh` + `host/compute-box-firewall.service`: host-side nftables egress firewall for `cbox*` bridges.
-- `tests/smoke.sh`: end-to-end access, hardening, network, stacks and GPU tests.
+- `tests/smoke.sh`: end-to-end access, hardening, network, stacks and GPU tests. Ignores `.env` (`--env-file /dev/null`).
 
 ## Invariants (don't break)
 

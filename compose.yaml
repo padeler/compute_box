@@ -1,4 +1,5 @@
 # Hardened runc profile (CPU). Usage: KEYS_DIR=/path/to/pubkeys docker compose up -d
+# Or: cp .env.example .env, edit, docker compose up -d
 # With GPU: add -f compose.gpu.yaml (see that file).
 services:
   compute_box:

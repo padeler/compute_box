@@ -13,7 +13,8 @@ WORK="$(mktemp -d)"
 PROJECT="compute_box_test_$$"
 PORT="${SSH_PORT:-22222}"
 FAILED=0
-COMPOSE=(docker compose --progress quiet -p "$PROJECT" -f "$ROOT/compose.yaml")
+# --env-file /dev/null: ignore an operator .env in the project folder; settings come only from here.
+COMPOSE=(docker compose --progress quiet --env-file /dev/null -p "$PROJECT" -f "$ROOT/compose.yaml")
 [ -z "${GPU_DEVICES:-}" ] || COMPOSE+=(-f "$ROOT/compose.gpu.yaml")
 
 HOST_LISTENER_PID=""

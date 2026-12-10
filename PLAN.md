@@ -84,6 +84,7 @@
 - `rootfs/usr/local/bin/compute-box-entrypoint` (checks keys, generates host keys, supervises sshd + `ollama serve`)
 - `rootfs/etc/ssh/sshd_config`, `rootfs/usr/local/bin/compute-box-keys`
 - `compose.yaml` (hardened runc profile), `compose.gpu.yaml` (GPU override), plus a gVisor variant (pending)
+- `.env.example`: every setting with its default
 - `host/egress-firewall.sh`, `host/compute-box-firewall.service`
 - `README.md`: host setup, running, keys, reset, security notes
 - `tests/smoke.sh`:
@@ -99,7 +100,7 @@
 2. ✅ GPU via `compose.gpu.yaml`, CUDA base, stacks (C, Python, Node, Rust).
 3. ✅ Hardened `compose.yaml` + firewall script (#1).
 4. gVisor variant (#2, on hold).
-5. Headless X service (#3).
+5. ✅ Headless X service (#3).
 
 ## Decisions
 
