@@ -5,14 +5,16 @@
 - A disposable Docker image that offers a host's spare CPU/GPU to remote agents.
 - Agents connect over SSH with public keys only.
 - The stacks are preinstalled. The agent installs anything else as a normal user (no root).
-- Nothing inside the box can reach the host's processes, filesystem or LAN.
+- Nothing inside the box can reach the host's processes or filesystem.
+- The box may open outbound connections to the host's LAN (the subnet of its default-route interface).
 - Portable: runs on any Linux host with Docker and the NVIDIA Container Toolkit.
 - Out of scope: Docker or containers inside the box.
 
 ## Threat model
 
 - Agents are treated as untrusted.
-- What must stay safe: host processes, host disks, host LAN services.
+- What must stay safe: host processes, host disks, other containers, private networks beyond the LAN.
+- Accepted: agents can reach LAN services (outbound only). Keep sensitive LAN hosts out with extra CIDRs to `apply`.
 - The box process tree never has root: the container runs entirely as the unprivileged user `agent`.
 - Accepted risks: the shared kernel and the NVIDIA kernel driver. These are reduced with the hardening below and, optionally, gVisor.
 
@@ -68,15 +70,16 @@
 ## Network
 
 - Publish only the SSH port.
-- Egress: internet allowed. Blocked:
+- Egress: internet and the host's LAN (subnets on the default-route interface) allowed. Blocked:
+  - extra CIDRs given to `apply`, even inside the LAN
   - private and reserved IPv4 ranges
-  - the host's directly connected subnets (the LAN may use public IPs)
+  - the host's other directly connected subnets (Docker bridges, VPNs)
   - the host itself
   - all IPv6
 - Enforced on the host by `host/egress-firewall.sh`: its own nftables table, matching bridges named `cbox*`.
   - It doesn't use `DOCKER-USER`, so it doesn't depend on Docker's firewall backend.
 - The dedicated bridge `compute_box_net` has bridge name `cbox0` (`BRIDGE_NAME`).
-- DNS: public resolvers (`DNS1`/`DNS2`). Docker forwards DNS from the box's namespace, so a LAN resolver would be blocked.
+- DNS: public resolvers (`DNS1`/`DNS2`). Docker forwards DNS from the box's namespace: a LAN resolver works, a resolver on the host or another private range is blocked.
 
 ## Deliverables
 
@@ -92,7 +95,7 @@
   - `nvidia-smi` and a small CUDA kernel compiled with `nvcc`
   - DNS and internet reachable; Ollama API answers
   - user-level installs work
-  - isolation checks: no root, no host mounts, LAN blocked, `sudo`/setuid not available
+  - isolation checks: no root, no host mounts, host and private ranges blocked, LAN reachable, `sudo`/setuid not available
 
 ## Milestones
 

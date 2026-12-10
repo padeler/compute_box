@@ -4,7 +4,7 @@
 #        GPU_DEVICES=0 tests/smoke.sh   (also tests the GPU via compose.gpu.yaml)
 #        GPU_DEVICES=0 HEADLESS_X=1 tests/smoke.sh   (also tests the headless X server;
 #                                        add XORG_CONNECTOR=none if the host drives a display on GPU 0)
-#        FIREWALL=1 tests/smoke.sh      (also checks LAN/host are blocked; needs
+#        FIREWALL=1 tests/smoke.sh      (also checks host blocked, LAN reachable; needs
 #                                        `sudo host/egress-firewall.sh apply` first)
 # Builds the image, starts a throwaway box, tears it down.
 set -euo pipefail
@@ -78,6 +78,14 @@ is_blocked() {
     box "timeout 3 bash -c 'exec 3<>/dev/tcp/$1/$2'" 2>/dev/null || rc=$?
     [ "$rc" -eq 124 ]
 }
+# Reachable = at least one of the given ports answers or refuses (not silently dropped).
+is_reachable() {
+    local ip="$1" port; shift
+    for port in "$@"; do
+        is_blocked "$ip" "$port" || return 0
+    done
+    return 1
+}
 if [ "${FIREWALL:-0}" = 1 ]; then
     # A known-open port on the host, so "blocked" can't come from an unrelated host firewall.
     HOST_PORT=$((PORT + 2))
@@ -91,7 +99,8 @@ if [ "${FIREWALL:-0}" = 1 ]; then
     is_blocked "$BOX_GW" "$HOST_PORT" && pass "host via bridge gateway ($BOX_GW) blocked" || fail "host via bridge gateway ($BOX_GW) blocked"
     is_blocked "$HOST_IP" "$HOST_PORT" && pass "host LAN IP ($HOST_IP) blocked" || fail "host LAN IP ($HOST_IP) blocked"
     is_blocked 172.17.0.1 "$HOST_PORT" && pass "host via docker0 (172.17.0.1) blocked" || fail "host via docker0 (172.17.0.1) blocked"
-    is_blocked "$LAN_GW" 80 && pass "LAN gateway ($LAN_GW) blocked" || fail "LAN gateway ($LAN_GW) blocked"
+    is_reachable "$LAN_GW" 53 80 443 22 && pass "LAN gateway ($LAN_GW) reachable" || fail "LAN gateway ($LAN_GW) reachable"
+    is_blocked 10.255.255.1 80 && pass "private range (10.255.255.1) blocked" || fail "private range (10.255.255.1) blocked"
 else
     echo "SKIP  firewall checks (apply host/egress-firewall.sh, then run with FIREWALL=1)"
 fi

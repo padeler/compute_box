@@ -1,5 +1,5 @@
 # Applies the compute_box egress firewall at boot: after the network is up (it reads the
-# host's connected subnets), before Docker starts any box.
+# host's default route and connected subnets), before Docker starts any box.
 # Extra CIDRs to block: append them to ExecStart.
 # Install:
 #   sudo install -m 755 host/egress-firewall.sh /usr/local/sbin/compute-box-egress-firewall

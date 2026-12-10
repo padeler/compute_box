@@ -3,7 +3,7 @@
 ## Purpose
 
 - A disposable, hardened Docker image that offers a host's spare CPU/GPU to remote agents over SSH (public key only).
-- The box must never reach the host's processes, disks or LAN. Threat model and decisions: `PLAN.md`.
+- The box must never reach the host's processes or disks. Outbound connections to the host's LAN (default-route subnet) are allowed; other private ranges are blocked. Threat model and decisions: `PLAN.md`.
 
 ## Stack
 

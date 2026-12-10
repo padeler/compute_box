@@ -122,7 +122,8 @@ glxinfo -B | grep renderer       # should name the NVIDIA GPU
 ## Network
 
 - **Internet: allowed** (package registries, git hosting, model downloads).
-- **Blocked:** the host machine, its LAN, private IP ranges and IPv6. Connection attempts time out; that's expected, not a bug.
+- **Host's LAN: allowed** (outbound only).
+- **Blocked:** the host machine, other private IP ranges and IPv6. Connection attempts time out; that's expected, not a bug.
 - **Inbound:** only SSH. To use a server you run here (Jupyter, TensorBoard, an API):
   - bind it to `127.0.0.1`
   - reach it through an SSH tunnel from your side: `ssh -L <port>:127.0.0.1:<port> ...`
